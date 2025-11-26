@@ -1,7 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { ConstructionLog } from '../types';
 import { formatCurrency } from '../constants';
-import { Trash2, Search, Download, Upload, Pencil } from 'lucide-react';
+import { uploadToCloud, downloadFromCloud } from '../services/storageService';
+import { Trash2, Search, Download, Upload, Pencil, Cloud, Loader2 } from 'lucide-react';
 
 interface RecordListProps {
   logs: ConstructionLog[];
@@ -12,9 +13,13 @@ interface RecordListProps {
 
 const RecordList: React.FC<RecordListProps> = ({ logs, onDelete, onImport, onEdit }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const [showSync, setShowSync] = useState(false);
+  const [syncKey, setSyncKey] = useState('');
+  const [binId, setBinId] = useState('');
+  const [isSyncing, setIsSyncing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
-  // Filter and sort logs (Chronological order: Oldest -> Newest)
+  // Filter and sort logs (Chronological order)
   const filteredLogs = logs.filter(log => 
     log.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
     log.category.includes(searchTerm) ||
@@ -34,7 +39,6 @@ const RecordList: React.FC<RecordListProps> = ({ logs, onDelete, onImport, onEdi
   };
 
   const handleImportClick = () => {
-    // Reset value to ensure onChange triggers even for same file
     if (fileInputRef.current) fileInputRef.current.value = '';
     fileInputRef.current?.click();
   };
@@ -61,6 +65,33 @@ const RecordList: React.FC<RecordListProps> = ({ logs, onDelete, onImport, onEdi
     reader.readAsText(file);
   };
 
+  const handleCloudUpload = async () => {
+    if (!syncKey || !binId) {
+        alert('API Key와 Bin ID를 입력해주세요.');
+        return;
+    }
+    setIsSyncing(true);
+    const success = await uploadToCloud(syncKey, binId, logs);
+    setIsSyncing(false);
+    if (success) alert('클라우드에 성공적으로 저장되었습니다.');
+    else alert('저장에 실패했습니다. 키를 확인해주세요.');
+  };
+
+  const handleCloudDownload = async () => {
+    if (!syncKey || !binId) {
+        alert('API Key와 Bin ID를 입력해주세요.');
+        return;
+    }
+    setIsSyncing(true);
+    const data = await downloadFromCloud(syncKey, binId);
+    setIsSyncing(false);
+    if (data) {
+        onImport(data);
+    } else {
+        alert('데이터를 불러오는데 실패했습니다.');
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
@@ -69,12 +100,20 @@ const RecordList: React.FC<RecordListProps> = ({ logs, onDelete, onImport, onEdi
         <div className="flex flex-col sm:flex-row gap-2 w-full xl:w-auto">
           <div className="flex gap-2">
             <button 
+                onClick={() => setShowSync(!showSync)}
+                className="flex items-center px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium transition-colors"
+                title="클라우드 동기화"
+            >
+                <Cloud className="w-4 h-4 mr-2" />
+                동기화
+            </button>
+            <button 
                 onClick={handleExport}
                 className="flex items-center px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium transition-colors"
                 title="데이터 백업 저장"
             >
                 <Download className="w-4 h-4 mr-2" />
-                백업 저장
+                백업
             </button>
             <button 
                 onClick={handleImportClick}
@@ -82,7 +121,7 @@ const RecordList: React.FC<RecordListProps> = ({ logs, onDelete, onImport, onEdi
                 title="데이터 복원"
             >
                 <Upload className="w-4 h-4 mr-2" />
-                데이터 복원
+                복원
             </button>
             <input 
                 type="file" 
@@ -105,6 +144,48 @@ const RecordList: React.FC<RecordListProps> = ({ logs, onDelete, onImport, onEdi
           </div>
         </div>
       </div>
+
+      {showSync && (
+        <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 animate-fade-in">
+            <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center">
+                <Cloud className="w-4 h-4 mr-1 text-blue-500" /> 클라우드 데이터 공유 (JSONBin)
+            </h3>
+            <p className="text-xs text-slate-500 mb-3">
+                서로 다른 기기에서 데이터를 공유하려면 JSONBin.io의 API Key와 Bin ID가 필요합니다. 
+                (설정 시 무료로 데이터 공유 가능)
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3">
+                <input 
+                    type="text" 
+                    placeholder="Master API Key"
+                    value={syncKey}
+                    onChange={(e) => setSyncKey(e.target.value)}
+                    className="flex-1 rounded border border-slate-300 p-2 text-sm outline-none"
+                />
+                <input 
+                    type="text" 
+                    placeholder="Bin ID"
+                    value={binId}
+                    onChange={(e) => setBinId(e.target.value)}
+                    className="flex-1 rounded border border-slate-300 p-2 text-sm outline-none"
+                />
+                <button 
+                    onClick={handleCloudUpload}
+                    disabled={isSyncing}
+                    className="px-4 py-2 bg-blue-600 text-white rounded text-sm hover:bg-blue-700 disabled:bg-blue-300"
+                >
+                    {isSyncing ? <Loader2 className="w-4 h-4 animate-spin"/> : '업로드'}
+                </button>
+                <button 
+                    onClick={handleCloudDownload}
+                    disabled={isSyncing}
+                    className="px-4 py-2 bg-slate-600 text-white rounded text-sm hover:bg-slate-700 disabled:bg-slate-300"
+                >
+                    {isSyncing ? <Loader2 className="w-4 h-4 animate-spin"/> : '다운로드'}
+                </button>
+            </div>
+        </div>
+      )}
 
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
