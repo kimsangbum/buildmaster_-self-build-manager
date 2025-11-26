@@ -1,0 +1,5 @@
+{
+  "name": "BuildMaster: Self-Build Manager",
+  "description": "A comprehensive React application to manage self-build construction processes, track daily labor and material costs, and visualize expenses.",
+  "requestFramePermissions": []
+}
