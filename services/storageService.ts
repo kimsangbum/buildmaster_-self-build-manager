@@ -22,9 +22,7 @@ export const getLogs = (username: string): ConstructionLog[] => {
   }
 };
 
-// --- Cloud Sync Feature (using JSONBin.io as a simple backend) ---
-// Note: In a real app, API keys should not be exposed client-side or should be user-provided.
-// Here we allow the user to input their own bin credentials to share data.
+// --- Cloud Sync Feature (using JSONBin.io) ---
 
 export const uploadToCloud = async (
   apiKey: string, 
@@ -65,6 +63,52 @@ export const downloadFromCloud = async (
     return null;
   } catch (e) {
     console.error("Cloud download failed", e);
+    return null;
+  }
+};
+
+// --- Home Server Feature (Local Python Server) ---
+// Use relative path so Nginx can proxy requests to the backend
+const HOME_SERVER_URL = ''; 
+
+export const checkServerStatus = async (): Promise<boolean> => {
+  try {
+    const response = await fetch(`${HOME_SERVER_URL}/api/status`);
+    return response.ok;
+  } catch (e) {
+    return false;
+  }
+};
+
+export const uploadToHomeServer = async (username: string, logs: ConstructionLog[]): Promise<boolean> => {
+  try {
+    const response = await fetch(`${HOME_SERVER_URL}/api/logs/${username}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(logs)
+    });
+    const result = await response.json();
+    return result.success;
+  } catch (e) {
+    console.error("Home server upload failed", e);
+    return false;
+  }
+};
+
+export const downloadFromHomeServer = async (username: string): Promise<ConstructionLog[] | null> => {
+  try {
+    const response = await fetch(`${HOME_SERVER_URL}/api/logs/${username}`, {
+      method: 'GET'
+    });
+    if (response.ok) {
+      const result = await response.json();
+      return result.success ? result.logs : null;
+    }
+    return null;
+  } catch (e) {
+    console.error("Home server download failed", e);
     return null;
   }
 };
