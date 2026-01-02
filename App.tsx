@@ -176,6 +176,7 @@ const App: React.FC = () => {
               onDelete={handleDeleteLog} 
               onImport={handleImportLogs} 
               onEdit={handleEditLog}
+              currentUser={currentUser}
             />
           )}
         </div>
